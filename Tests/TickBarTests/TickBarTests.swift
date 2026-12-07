@@ -86,4 +86,58 @@ struct TickBarTests {
         #expect(quote?.symbolId == "XAU-USDT")
         #expect(quote?.price == 2910.40)
     }
+
+    @Test("SemanticVersion parses and compares release tags accurately")
+    func testSemanticVersionComparison() {
+        #expect(SemanticVersion("v0.2.0")! < SemanticVersion("v0.3.0")!)
+        #expect(SemanticVersion("0.2.9")! < SemanticVersion("0.2.10")!)
+        #expect(SemanticVersion("v0.9.9")! < SemanticVersion("v1.0.0")!)
+        #expect(SemanticVersion("v0.3.0") == SemanticVersion("0.3.0"))
+        #expect(SemanticVersion("not-a-version") == nil)
+    }
+
+    @Test("GitHub latest release JSON parsing extracts zip and checksum assets")
+    func testGitHubReleaseParsing() {
+        let payload = """
+        {
+          "tag_name": "v0.3.0",
+          "html_url": "https://github.com/linxiaowang/tickbar/releases/tag/v0.3.0",
+          "assets": [
+            {
+              "name": "TickBar-v0.3.0-macOS-universal.dmg",
+              "browser_download_url": "https://github.com/linxiaowang/tickbar/releases/download/v0.3.0/TickBar-v0.3.0-macOS-universal.dmg"
+            },
+            {
+              "name": "TickBar-v0.3.0-macOS-universal.zip",
+              "browser_download_url": "https://github.com/linxiaowang/tickbar/releases/download/v0.3.0/TickBar-v0.3.0-macOS-universal.zip"
+            },
+            {
+              "name": "SHA256SUMS.txt",
+              "browser_download_url": "https://github.com/linxiaowang/tickbar/releases/download/v0.3.0/SHA256SUMS.txt"
+            }
+          ]
+        }
+        """
+        let release = UpdateService.parseReleaseJSON(Data(payload.utf8))
+        #expect(release?.tagName == "v0.3.0")
+        #expect(release?.version == SemanticVersion(major: 0, minor: 3, patch: 0))
+        #expect(release?.zipAssetName == "TickBar-v0.3.0-macOS-universal.zip")
+        #expect(release?.zipDownloadURL?.absoluteString.hasSuffix(".zip") == true)
+        #expect(release?.checksumURL?.lastPathComponent == "SHA256SUMS.txt")
+    }
+
+    @Test("SHA256SUMS parsing and trusted GitHub URL validation")
+    func testChecksumAndTrustedURLs() {
+        let sums = """
+        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  TickBar-v0.3.0-macOS-universal.dmg
+        bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  TickBar-v0.3.0-macOS-universal.zip
+        """
+        let parsed = UpdateService.parseChecksum(for: "TickBar-v0.3.0-macOS-universal.zip", from: sums)
+        #expect(parsed == String(repeating: "b", count: 64))
+
+        #expect(UpdateService.isTrustedDownloadURL(URL(string: "https://github.com/linxiaowang/tickbar/releases/download/v0.3.0/TickBar.zip")!))
+        #expect(UpdateService.isTrustedDownloadURL(URL(string: "https://objects.githubusercontent.com/some/file.zip")!))
+        #expect(!UpdateService.isTrustedDownloadURL(URL(string: "http://github.com/insecure.zip")!))
+        #expect(!UpdateService.isTrustedDownloadURL(URL(string: "https://evil.example.com/TickBar.zip")!))
+    }
 }

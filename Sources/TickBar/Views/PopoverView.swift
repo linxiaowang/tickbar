@@ -3,6 +3,7 @@ import SwiftUI
 struct PopoverView: View {
     @ObservedObject var store: TickerStore
     @ObservedObject var launchAtLogin: LaunchAtLoginService
+    @ObservedObject var updateService: UpdateService
     let onQuit: () -> Void
 
     @State private var newSymbolText: String = ""
@@ -11,6 +12,7 @@ struct PopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
+            updateBannerSection
             exchangePicker
             Divider()
             symbolListSection
@@ -49,6 +51,106 @@ struct PopoverView: View {
             }
             .buttonStyle(.borderless)
             .help("重新连接实时流")
+        }
+    }
+
+    @ViewBuilder
+    private var updateBannerSection: some View {
+        switch updateService.status {
+        case .available(let release):
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .foregroundStyle(Color.accentColor)
+                    .font(.system(size: 13))
+
+                Text("新版本 \(release.tagName)")
+                    .font(.caption)
+                    .fontWeight(.medium)
+
+                Spacer()
+
+                Button("立即更新") {
+                    Task {
+                        await updateService.installUpdate(release)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.mini)
+
+                Button {
+                    updateService.openReleasePage(release)
+                } label: {
+                    Image(systemName: "arrow.up.right.square")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("在 GitHub 查看更新日志")
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.12))
+            )
+
+        case .downloading(let release):
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("正在下载 \(release.tagName)...")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(0.05))
+            )
+
+        case .installing(let release):
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("正在安装 \(release.tagName) 并重启...")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(0.05))
+            )
+
+        case .failed(let message):
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .font(.caption)
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+                Button("下载页") {
+                    updateService.openReleasePage()
+                }
+                .buttonStyle(.borderless)
+                .font(.caption2)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.orange.opacity(0.12))
+            )
+
+        case .idle, .checking, .upToDate:
+            EmptyView()
         }
     }
 
@@ -188,7 +290,7 @@ struct PopoverView: View {
     }
 
     private var footerSection: some View {
-        HStack {
+        HStack(spacing: 8) {
             if launchAtLogin.isSupported {
                 Toggle("开机自启", isOn: Binding(
                     get: { launchAtLogin.isEnabled },
@@ -197,12 +299,14 @@ struct PopoverView: View {
                 .toggleStyle(.checkbox)
                 .font(.caption)
             } else {
-                Text("打包为 .app 后支持开机自启")
+                Text("v\(updateService.currentVersionString)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
+
+            updateFooterButton
 
             Button("退出") {
                 onQuit()
@@ -210,6 +314,32 @@ struct PopoverView: View {
             .buttonStyle(.borderless)
             .font(.caption)
             .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var updateFooterButton: some View {
+        switch updateService.status {
+        case .checking:
+            Text("检查中...")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .upToDate:
+            Text("已是最新")
+                .font(.caption)
+                .foregroundStyle(.green)
+        case .downloading, .installing:
+            EmptyView()
+        default:
+            Button("检查更新") {
+                Task {
+                    await updateService.checkForUpdates(userInitiated: true)
+                }
+            }
+            .buttonStyle(.borderless)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .help("当前版本 v\(updateService.currentVersionString)")
         }
     }
 
@@ -234,7 +364,7 @@ struct PopoverView: View {
             newSymbolText = ""
             inputError = nil
         } else {
-            inputError = "币种格式无效或已存在"
+            inputError = "合约格式无效或已存在"
         }
     }
 }

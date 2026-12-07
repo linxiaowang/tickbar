@@ -13,14 +13,18 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private static let symbolFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
     private static let priceFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
 
-    init(store: TickerStore, launchAtLogin: LaunchAtLoginService) {
+    init(
+        store: TickerStore,
+        launchAtLogin: LaunchAtLoginService,
+        updateService: UpdateService
+    ) {
         self.store = store
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.popover = NSPopover()
         super.init()
 
         setupButton()
-        setupPopover(launchAtLogin: launchAtLogin)
+        setupPopover(launchAtLogin: launchAtLogin, updateService: updateService)
         bindStore()
         renderMenuBarTitle()
     }
@@ -32,12 +36,19 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
-    private func setupPopover(launchAtLogin: LaunchAtLoginService) {
+    private func setupPopover(
+        launchAtLogin: LaunchAtLoginService,
+        updateService: UpdateService
+    ) {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
 
-        let contentView = PopoverView(store: store, launchAtLogin: launchAtLogin) {
+        let contentView = PopoverView(
+            store: store,
+            launchAtLogin: launchAtLogin,
+            updateService: updateService
+        ) {
             NSApp.terminate(nil)
         }
         popover.contentViewController = NSHostingController(rootView: contentView)

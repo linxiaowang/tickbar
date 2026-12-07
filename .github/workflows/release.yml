@@ -67,6 +67,7 @@ jobs:
             echo "- 默认 OKX 永续合约（\`*-USDT-SWAP\`），支持一键切换 Binance U 本位永续合约"
             echo "- 支持加密、美股合约（如 \`NVDA\`、\`TSLA\`）及黄金合约（\`XAU\` / \`GOLD\` / \`黄金\`）"
             echo "- 点击状态栏弹出面板，随时增删/排序/固定标的，支持开机自启"
+            echo "- 内置自动检查更新与一键下载重启升级（支持 SHA-256 校验）"
           } > release-notes.md
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
