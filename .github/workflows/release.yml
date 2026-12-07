@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish macOS Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build universal TickBar.app and package artifacts
+        run: |
+          chmod +x Scripts/build_app.sh
+          ./Scripts/build_app.sh --universal --package --version "${{ steps.meta.outputs.tag }}"
+          file dist/TickBar.app/Contents/MacOS/TickBar
+          ls -lh dist/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          {
+            echo "## TickBar ${TAG}"
+            echo ""
+            echo "轻量级 macOS 状态栏实时加密资产价格工具（Universal 通用版，支持 Apple Silicon & Intel Mac，需 macOS 13+）。"
+            echo ""
+            echo "### 下载与安装"
+            echo "1. 下载下方 \`TickBar-${TAG}-macOS-universal.dmg\`（或 \`.zip\`）"
+            echo "2. 打开 DMG，将 \`TickBar.app\` 拖入 \`Applications\` 文件夹"
+            echo "3. 首次打开若提示“无法验证开发者”（开源未公证应用），请在终端执行一次："
+            echo '```bash'
+            echo 'xattr -cr /Applications/TickBar.app'
+            echo '```'
+            echo "或在 Finder 中右键点击 \`TickBar.app\` → 选择「打开」。"
+            echo ""
+            echo "### 核心功能"
+            echo "- 状态栏极简实时价格（默认 \`BTC\`、\`ETH\`，等宽数字防抖动）"
+            echo "- 默认 OKX WebSocket 实时推送，支持一键切换 Binance"
+            echo "- 点击状态栏弹出面板，随时增删/排序/固定币种，支持开机自启"
+          } > release-notes.md
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              "dist/TickBar-${TAG}-macOS-universal.dmg" \
+              "dist/TickBar-${TAG}-macOS-universal.zip" \
+              "dist/SHA256SUMS.txt" \
+              --clobber
+          else
+            gh release create "${TAG}" \
+              "dist/TickBar-${TAG}-macOS-universal.dmg" \
+              "dist/TickBar-${TAG}-macOS-universal.zip" \
+              "dist/SHA256SUMS.txt" \
+              --title "TickBar ${TAG}" \
+              --notes-file release-notes.md
+          fi

@@ -1,6 +1,17 @@
 # TickBar
 
-轻量级 macOS 状态栏实时加密资产价格展示工具（原生 Swift + AppKit / SwiftUI）。
+轻量级 macOS 状态栏实时加密资产价格展示工具（原生 Swift + AppKit / SwiftUI，支持 macOS 13+）。
+
+## 下载安装
+
+前往 [Releases](https://github.com/linxiaowang/tickbar/releases/latest) 下载最新版 `TickBar-*-macOS-universal.dmg`（同时支持 Apple Silicon 与 Intel Mac）：
+
+1. 双击 `.dmg`，将 `TickBar.app` 拖入 `Applications` 文件夹。
+2. 首次启动如果 macOS 提示“无法验证开发者”或“已损坏”（因未进行 Apple 付费公证），在终端执行一次即可正常打开：
+   ```bash
+   xattr -cr /Applications/TickBar.app
+   ```
+3. 启动后可在状态栏点击价格打开面板，勾选「开机自启」。
 
 ## 特性
 
@@ -10,7 +21,7 @@
 - **灵活管理**：点击状态栏弹出面板，随时添加/删除/排序币种、切换状态栏固定展示、设置开机自启
 - **易于扩展**：基于 `MarketDataProvider` 协议抽象，后续可轻松接入更多交易所、美股、链上 Gas 或价格预警
 
-## 构建与运行
+## 从源码构建
 
 ```bash
 # 运行单元测试
@@ -19,8 +30,18 @@ swift test
 # 编译并打包 dist/TickBar.app
 ./Scripts/build_app.sh
 
+# 编译 Universal 通用版并生成 .dmg / .zip
+./Scripts/build_app.sh --universal --package --version v0.1.0
+
 # 启动应用
 open dist/TickBar.app
 ```
 
-如需长期使用，可将 `dist/TickBar.app` 拖入 `/Applications`，并在弹出面板中勾选「开机自启」。
+## 发布新版本
+
+推送形如 `v0.1.0` 的 Git Tag 即可自动触发 GitHub Actions 编译并发布 Release：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
