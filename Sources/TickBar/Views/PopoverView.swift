@@ -89,7 +89,7 @@ struct PopoverView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.base)
                     .font(.system(size: 13, weight: .semibold))
-                Text(item.quote)
+                Text("\(item.quote) 永续")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
@@ -143,7 +143,7 @@ struct PopoverView: View {
     private var addSymbolSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                TextField("添加币种，如 SOL、DOGE", text: $newSymbolText)
+                TextField("添加合约，如 NVDA、XAU、SOL", text: $newSymbolText)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
                     .onSubmit {

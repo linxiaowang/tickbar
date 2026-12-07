@@ -9,15 +9,14 @@ public enum ProviderError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .invalidURL: return "无效的接口地址"
-        case .emptySymbols: return "未配置监控币种"
+        case .emptySymbols: return "未配置监控合约"
         case .connectionClosed: return "实时连接已断开"
         case .heartbeatTimeout: return "心跳超时"
         }
     }
 }
 
-/// Extensible market data source abstraction.
-/// Future providers (e.g., Bybit, Coinbase, Hyperliquid, Stocks) only need to conform to this protocol.
+/// Extensible perpetual futures market data source abstraction.
 public protocol MarketDataProvider: Sendable {
     var exchange: Exchange { get }
 

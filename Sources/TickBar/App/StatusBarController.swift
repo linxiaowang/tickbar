@@ -88,7 +88,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
 
         button.attributedTitle = attributed
-        button.toolTip = "TickBar (\(store.exchange.displayName)) · \(store.connectionState.label)"
+        button.toolTip = "TickBar (\(store.exchange.displayName) 永续) · \(store.connectionState.label)"
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {

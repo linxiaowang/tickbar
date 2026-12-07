@@ -21,17 +21,27 @@ struct TickBarTests {
         #expect(PriceFormatter.formatDetail(2.452) == "2.452")
     }
 
-    @Test("Symbol parsing normalizes various user input styles")
+    @Test("Symbol parsing normalizes crypto, stock, and gold perpetuals")
     func testSymbolParsing() {
         let btc = SymbolItem.parse(input: " btc ")
         #expect(btc?.base == "BTC")
         #expect(btc?.quote == "USDT")
-        #expect(btc?.okxInstId == "BTC-USDT")
+        #expect(btc?.okxInstId == "BTC-USDT-SWAP")
         #expect(btc?.binanceSymbol == "BTCUSDT")
 
-        let ethPair = SymbolItem.parse(input: "eth/usdc")
-        #expect(ethPair?.base == "ETH")
-        #expect(ethPair?.quote == "USDC")
+        let nvdaSwap = SymbolItem.parse(input: "NVDA-USDT-SWAP")
+        #expect(nvdaSwap?.base == "NVDA")
+        #expect(nvdaSwap?.quote == "USDT")
+        #expect(nvdaSwap?.okxInstId == "NVDA-USDT-SWAP")
+        #expect(nvdaSwap?.binanceSymbol == "NVDAUSDT")
+
+        let goldEn = SymbolItem.parse(input: "gold")
+        #expect(goldEn?.base == "XAU")
+        #expect(goldEn?.okxInstId == "XAU-USDT-SWAP")
+        #expect(goldEn?.binanceSymbol == "XAUUSDT")
+
+        let goldZh = SymbolItem.parse(input: "黄金")
+        #expect(goldZh?.base == "XAU")
 
         let compact = SymbolItem.parse(input: "SOLUSDT")
         #expect(compact?.base == "SOL")
@@ -41,39 +51,39 @@ struct TickBarTests {
         #expect(SymbolItem.parse(input: "BTC$%") == nil)
     }
 
-    @Test("OKX WebSocket message parsing")
+    @Test("OKX perpetual SWAP WebSocket message parsing")
     func testOKXMessageParsing() {
         let payload = """
         {
-          "arg": {"channel": "tickers", "instId": "BTC-USDT"},
-          "data": [{"instId": "BTC-USDT", "last": "98420.5", "ts": "1700000000000"}]
+          "arg": {"channel": "tickers", "instId": "NVDA-USDT-SWAP"},
+          "data": [{"instId": "NVDA-USDT-SWAP", "last": "138.50", "ts": "1700000000000"}]
         }
         """
         let quote = OKXProvider.parseWebSocketMessage(
             Data(payload.utf8),
-            symbolLookup: ["BTC-USDT": "BTC-USDT"]
+            symbolLookup: ["NVDA-USDT-SWAP": "NVDA-USDT"]
         )
-        #expect(quote?.symbolId == "BTC-USDT")
-        #expect(quote?.price == 98420.5)
+        #expect(quote?.symbolId == "NVDA-USDT")
+        #expect(quote?.price == 138.50)
     }
 
-    @Test("Binance WebSocket combined stream parsing")
+    @Test("Binance USDS-M Futures WebSocket combined stream parsing")
     func testBinanceMessageParsing() {
         let payload = """
         {
-          "stream": "ethusdt@miniTicker",
+          "stream": "xauusdt@miniTicker",
           "data": {
             "e": "24hrMiniTicker",
-            "s": "ETHUSDT",
-            "c": "3810.25000000"
+            "s": "XAUUSDT",
+            "c": "2910.40"
           }
         }
         """
         let quote = BinanceProvider.parseWebSocketMessage(
             Data(payload.utf8),
-            symbolLookup: ["ETHUSDT": "ETH-USDT"]
+            symbolLookup: ["XAUUSDT": "XAU-USDT"]
         )
-        #expect(quote?.symbolId == "ETH-USDT")
-        #expect(quote?.price == 3810.25)
+        #expect(quote?.symbolId == "XAU-USDT")
+        #expect(quote?.price == 2910.40)
     }
 }

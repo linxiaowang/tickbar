@@ -14,12 +14,25 @@ public struct SymbolItem: Identifiable, Codable, Hashable, Sendable {
     }
 
     public static func parse(input: String, showInMenuBar: Bool = true) -> SymbolItem? {
-        let cleaned = input
+        var cleaned = input
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
             .replacingOccurrences(of: " ", with: "")
 
         guard !cleaned.isEmpty else { return nil }
+
+        // Common friendly aliases for gold perpetual contracts
+        if cleaned == "GOLD" || cleaned == "黄金" {
+            return SymbolItem(base: "XAU", quote: "USDT", showInMenuBar: showInMenuBar)
+        }
+
+        // Strip common perpetual suffixes users might paste (e.g., NVDA-USDT-SWAP, BTC-PERP)
+        for suffix in ["-SWAP", "_SWAP", "/SWAP", "-PERP", "_PERP", "/PERP"] {
+            if cleaned.hasSuffix(suffix) {
+                cleaned = String(cleaned.dropLast(suffix.count))
+                break
+            }
+        }
 
         let separators: [Character] = ["-", "/", "_"]
         for sep in separators where cleaned.contains(sep) {
@@ -32,7 +45,7 @@ public struct SymbolItem: Identifiable, Codable, Hashable, Sendable {
             return SymbolItem(base: base, quote: quote, showInMenuBar: showInMenuBar)
         }
 
-        // Allow typing "BTCUSDT" directly
+        // Allow typing "BTCUSDT" or "NVDAUSDT" directly
         if cleaned.count > 4 && cleaned.hasSuffix("USDT") {
             let basePart = String(cleaned.dropLast(4))
             if let base = validateToken(basePart) {
@@ -44,10 +57,12 @@ public struct SymbolItem: Identifiable, Codable, Hashable, Sendable {
         return SymbolItem(base: base, quote: "USDT", showInMenuBar: showInMenuBar)
     }
 
+    /// OKX USDT-margined perpetual contract ID (e.g., BTC-USDT-SWAP, NVDA-USDT-SWAP)
     public var okxInstId: String {
-        "\(base)-\(quote)"
+        "\(base)-\(quote)-SWAP"
     }
 
+    /// Binance USDS-M perpetual contract symbol (e.g., BTCUSDT, NVDAUSDT)
     public var binanceSymbol: String {
         "\(base)\(quote)"
     }
@@ -62,7 +77,7 @@ public struct SymbolItem: Identifiable, Codable, Hashable, Sendable {
     ]
 
     public static let popularSuggestions: [String] = [
-        "BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "SUI", "HYPE"
+        "BTC", "ETH", "SOL", "XAU", "NVDA", "TSLA", "BNB", "XRP", "DOGE", "HYPE"
     ]
 
     private static func normalizeToken(_ raw: String) -> String {

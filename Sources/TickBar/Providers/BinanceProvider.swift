@@ -1,10 +1,11 @@
 import Foundation
 
+/// Binance USDS-M perpetual futures provider (`fstream.binance.com` + `fapi.binance.com`).
 public struct BinanceProvider: MarketDataProvider {
     public let exchange: Exchange = .binance
 
-    private static let wsBaseURL = "wss://stream.binance.com:9443/stream?streams="
-    private static let restPriceURL = "https://api.binance.com/api/v3/ticker/price"
+    private static let wsBaseURL = "wss://fstream.binance.com/market/stream?streams="
+    private static let restPriceURL = "https://fapi.binance.com/fapi/v1/ticker/price"
     private static let pingIntervalNanoseconds: UInt64 = 20_000_000_000
 
     public init() {}
@@ -13,13 +14,6 @@ public struct BinanceProvider: MarketDataProvider {
         guard !symbols.isEmpty else { return [] }
         let session = Self.makeSession()
         defer { session.invalidateAndCancel() }
-
-        let symbolLookup = Dictionary(uniqueKeysWithValues: symbols.map { ($0.binanceSymbol, $0.id) })
-
-        // Try batch endpoint first; fall back to per-symbol if an invalid symbol breaks the batch query.
-        if let batchQuotes = await Self.fetchBatchSnapshot(symbols: symbols, symbolLookup: symbolLookup, session: session) {
-            return batchQuotes
-        }
 
         return await withTaskGroup(of: PriceQuote?.self, returning: [PriceQuote].self) { group in
             for symbol in symbols {
@@ -121,44 +115,13 @@ public struct BinanceProvider: MarketDataProvider {
         return PriceQuote(symbolId: symbolId, price: price, updatedAt: Date())
     }
 
-    public static func parseRestBatchResponse(_ data: Data, symbolLookup: [String: String]) -> [PriceQuote] {
-        guard let items = try? JSONDecoder().decode([BinanceRestTicker].self, from: data) else {
-            return []
-        }
-        let now = Date()
-        return items.compactMap { item in
-            guard let price = Double(item.price), price.isFinite else { return nil }
-            let symbolId = symbolLookup[item.symbol] ?? item.symbol
-            return PriceQuote(symbolId: symbolId, price: price, updatedAt: now)
-        }
-    }
-
-    private static func fetchBatchSnapshot(
-        symbols: [SymbolItem],
-        symbolLookup: [String: String],
-        session: URLSession
-    ) async -> [PriceQuote]? {
-        guard let jsonSymbols = try? JSONSerialization.data(withJSONObject: symbols.map(\.binanceSymbol)),
-              let encoded = String(data: jsonSymbols, encoding: .utf8) else {
+    public static func parseRestResponse(_ data: Data, symbolId: String) -> PriceQuote? {
+        guard let ticker = try? JSONDecoder().decode(BinanceRestTicker.self, from: data),
+              let price = Double(ticker.price),
+              price.isFinite else {
             return nil
         }
-
-        var components = URLComponents(string: restPriceURL)
-        components?.queryItems = [URLQueryItem(name: "symbols", value: encoded)]
-        guard let url = components?.url else { return nil }
-
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 8
-
-        do {
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                return nil
-            }
-            return parseRestBatchResponse(data, symbolLookup: symbolLookup)
-        } catch {
-            return nil
-        }
+        return PriceQuote(symbolId: symbolId, price: price, updatedAt: Date())
     }
 
     private static func fetchSingleSnapshot(for symbol: SymbolItem, session: URLSession) async -> PriceQuote? {
@@ -171,12 +134,10 @@ public struct BinanceProvider: MarketDataProvider {
 
         do {
             let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-                  let ticker = try? JSONDecoder().decode(BinanceRestTicker.self, from: data),
-                  let price = Double(ticker.price), price.isFinite else {
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 return nil
             }
-            return PriceQuote(symbolId: symbol.id, price: price, updatedAt: Date())
+            return parseRestResponse(data, symbolId: symbol.id)
         } catch {
             return nil
         }

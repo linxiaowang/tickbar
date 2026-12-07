@@ -1,5 +1,6 @@
 import Foundation
 
+/// OKX USDT-margined perpetual contracts (`*-USDT-SWAP`) provider.
 public struct OKXProvider: MarketDataProvider {
     public let exchange: Exchange = .okx
 
@@ -44,7 +45,7 @@ public struct OKXProvider: MarketDataProvider {
             let worker = Task {
                 wsTask.resume()
 
-                // Send subscribe payload
+                // Subscribe to OKX perpetual SWAP tickers (e.g., BTC-USDT-SWAP, NVDA-USDT-SWAP)
                 let args = symbols.map { ["channel": "tickers", "instId": $0.okxInstId] }
                 let subscribePayload: [String: Any] = [
                     "op": "subscribe",
