@@ -6,7 +6,9 @@ import Testing
 struct TickBarTests {
     @Test("Menu bar price formatting matches clean numeric rules")
     func testMenuBarFormatting() {
-        #expect(PriceFormatter.formatMenuBar(98420.5) == "98,420")
+        #expect(PriceFormatter.formatMenuBar(98420.5, baseSymbol: "BTC") == "98,420")
+        #expect(PriceFormatter.formatMenuBar(3810.2, baseSymbol: "ETH") == "3,810.20")
+        #expect(PriceFormatter.formatMenuBar(1493.3, baseSymbol: "ETH") == "1,493.30")
         #expect(PriceFormatter.formatMenuBar(3810.2) == "3,810")
         #expect(PriceFormatter.formatMenuBar(215.42) == "215.42")
         #expect(PriceFormatter.formatMenuBar(2.452) == "2.452")

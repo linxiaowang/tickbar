@@ -2,14 +2,17 @@ import Foundation
 
 public enum PriceFormatter {
     /// Clean menu bar format without currency symbol, e.g.:
-    /// 98420.5 -> "98,420"
-    /// 3810.2  -> "3,810"
-    /// 215.42  -> "215.42"
-    /// 2.452   -> "2.452"
-    /// 0.3421  -> "0.3421"
-    /// 0.00001842 -> "0.00001842"
-    public static func formatMenuBar(_ price: Double) -> String {
+    /// BTC 98420.5 -> "98,420"
+    /// ETH 3810.2  -> "3,810.20"
+    /// 215.42      -> "215.42"
+    /// 2.452       -> "2.452"
+    /// 0.3421      -> "0.3421"
+    /// 0.00001842  -> "0.00001842"
+    public static func formatMenuBar(_ price: Double, baseSymbol: String? = nil) -> String {
         guard price.isFinite else { return "--" }
+        if baseSymbol?.uppercased() == "ETH" {
+            return formatFixed(price, fractionDigits: 2)
+        }
         let absPrice = abs(price)
         if absPrice >= 1000 {
             return formatFixed(price, fractionDigits: 0)

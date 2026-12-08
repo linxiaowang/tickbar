@@ -83,7 +83,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
             let priceText: String
             if let quote = store.prices[item.id] {
-                priceText = PriceFormatter.formatMenuBar(quote.price)
+                priceText = PriceFormatter.formatMenuBar(quote.price, baseSymbol: item.base)
             } else {
                 priceText = "--"
             }
